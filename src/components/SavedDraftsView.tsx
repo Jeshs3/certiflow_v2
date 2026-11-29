@@ -1,6 +1,14 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { CertificateType, SavedDraft } from '../types/certificate';
-import { clearAllDrafts, deleteDraft, duplicateDraft, formatDateMMMMDDYYYY, getSavedDrafts } from '../utils/certificateUtils';
+import {
+  clearAllDrafts,
+  deleteDraft,
+  duplicateDraft,
+  exportDraftsBackupJson,
+  formatDateMMMMDDYYYY,
+  getSavedDrafts,
+  importDraftsBackupJson,
+} from '../utils/certificateUtils';
 import {
   Baby,
   Heart,
@@ -10,11 +18,14 @@ import {
   FolderOpen,
   ArrowRight,
   Pencil,
+  Download,
+  Upload,
 } from 'lucide-react';
 
 interface SavedDraftsViewProps {
   onLoadDraft: (draft: SavedDraft, startEditable?: boolean) => void;
   onNavigateToGenerator: (type: CertificateType) => void;
+  onDraftsChange?: (count: number) => void;
 }
 
 function formatDraftDateTime(timestamp?: number): string {
@@ -33,28 +44,65 @@ function formatDraftDateTime(timestamp?: number): string {
 export const SavedDraftsView: React.FC<SavedDraftsViewProps> = ({
   onLoadDraft,
   onNavigateToGenerator,
+  onDraftsChange,
 }) => {
-  const [drafts, setDrafts] = useState<SavedDraft[]>(getSavedDrafts());
+  const [drafts, setDrafts] = useState<SavedDraft[]>(() => getSavedDrafts());
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [backupNotice, setBackupNotice] = useState<{ text: string; isError?: boolean } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleDelete = (id: string) => {
     const updated = deleteDraft(id);
     setDrafts(updated);
+    onDraftsChange?.(updated.length);
     setDeleteTargetId(null);
   };
 
   const handleDuplicate = (id: string) => {
     const copy = duplicateDraft(id);
     if (copy) {
-      setDrafts(getSavedDrafts());
+      const updated = getSavedDrafts();
+      setDrafts(updated);
+      onDraftsChange?.(updated.length);
     }
   };
 
   const handleClearAll = () => {
     clearAllDrafts();
     setDrafts([]);
+    onDraftsChange?.(0);
     setShowClearConfirm(false);
+  };
+
+  const handleExportBackup = () => {
+    const json = exportDraftsBackupJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `certiflow_confidential_drafts_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupNotice({ text: `Exported ${drafts.length} local draft(s) to backup file.` });
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const result = importDraftsBackupJson(text);
+      setDrafts(result.drafts);
+      onDraftsChange?.(result.drafts.length);
+      setBackupNotice({ text: `Imported ${result.importedCount} draft(s) into local browser storage.` });
+    } catch (err) {
+      setBackupNotice({
+        text: err instanceof Error ? err.message : 'Unable to import backup JSON file.',
+        isError: true,
+      });
+    }
   };
 
   return (
@@ -68,17 +116,64 @@ export const SavedDraftsView: React.FC<SavedDraftsViewProps> = ({
           </h1>
         </div>
 
-        {drafts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportBackup}
+            className="hidden"
+          />
           <button
             type="button"
-            onClick={() => setShowClearConfirm(true)}
-            className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-[#1E3A8A] bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear All Drafts</span>
+            <Upload className="w-3.5 h-3.5" />
+            <span>Import Backup</span>
           </button>
-        )}
+
+          {drafts.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Backup</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Clear All Drafts</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
+
+      {backupNotice && (
+        <div
+          className={`px-4 py-2.5 rounded-lg border text-xs font-medium flex items-center justify-between ${
+            backupNotice.isError
+              ? 'bg-red-50 border-red-200 text-red-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          <span>{backupNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setBackupNotice(null)}
+            className="underline text-xs ml-4 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Drafts Table or Empty State */}
       {drafts.length === 0 ? (

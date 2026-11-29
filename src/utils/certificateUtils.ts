@@ -1,8 +1,11 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import {
+  BirthCertificateData,
+  CertificateStyle,
   CertificateType,
   DateFormatOption,
+  MarriageCertificateData,
   PageOrientation,
   PaperSize,
   SavedDraft,
@@ -10,7 +13,30 @@ import {
 import { getAuthHeaders } from '../services/authService';
 
 const STORAGE_KEY = 'cert_generator_saved_drafts_v1';
+const WORKSPACE_AUTOSAVE_KEY = 'cert_generator_workspace_autosave_v1';
 const SESSION_COUNTER_KEY = 'cert_generator_session_count';
+
+export type WorkspaceView =
+  | 'dashboard'
+  | 'birth'
+  | 'marriage'
+  | 'drafts'
+  | 'about'
+  | 'help'
+  | 'field-mapper';
+
+export interface WorkspaceAutoSaveSnapshot {
+  currentView: WorkspaceView;
+  birthData: BirthCertificateData;
+  birthStyle: CertificateStyle;
+  marriageData: MarriageCertificateData;
+  marriageStyle: CertificateStyle;
+  activeDraftId: string | null;
+  isOpenedDraft: boolean;
+  draftStartEditable: boolean;
+  multipleBirthChildNumber: number;
+  updatedAt: number;
+}
 
 /**
  * Format individual name components into a single clean string.
@@ -397,6 +423,94 @@ export function clearAllDrafts(): void {
   } catch (err) {
     console.error('Failed to clear drafts:', err);
   }
+}
+
+export function saveWorkspaceSnapshot(snapshot: WorkspaceAutoSaveSnapshot): void {
+  try {
+    localStorage.setItem(WORKSPACE_AUTOSAVE_KEY, JSON.stringify(snapshot));
+  } catch (err) {
+    console.error('Failed to auto-save workspace snapshot:', err);
+  }
+}
+
+export function loadWorkspaceSnapshot(): Partial<WorkspaceAutoSaveSnapshot> | null {
+  try {
+    const raw = localStorage.getItem(WORKSPACE_AUTOSAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WorkspaceAutoSaveSnapshot>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch (err) {
+    console.error('Failed to restore workspace snapshot:', err);
+    return null;
+  }
+}
+
+export function clearWorkspaceSnapshot(): void {
+  try {
+    localStorage.removeItem(WORKSPACE_AUTOSAVE_KEY);
+  } catch (err) {
+    console.error('Failed to clear workspace snapshot:', err);
+  }
+}
+
+export function exportDraftsBackupJson(): string {
+  const drafts = getSavedDrafts();
+  return JSON.stringify(
+    {
+      app: 'Certiflow: Sagbayan Documents',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      drafts,
+    },
+    null,
+    2
+  );
+}
+
+export function importDraftsBackupJson(jsonText: string): {
+  importedCount: number;
+  drafts: SavedDraft[];
+} {
+  const parsed = JSON.parse(jsonText) as { drafts?: unknown } | unknown[];
+  const rawList = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray(parsed.drafts)
+    ? parsed.drafts
+    : null;
+
+  if (!rawList) {
+    throw new Error('Invalid backup file format. Expected saved drafts array.');
+  }
+
+  const validDrafts = rawList.filter((item): item is SavedDraft => {
+    if (!item || typeof item !== 'object') return false;
+    const candidate = item as Partial<SavedDraft>;
+    return (
+      typeof candidate.id === 'string' &&
+      (candidate.type === 'birth' || candidate.type === 'marriage') &&
+      typeof candidate.title === 'string'
+    );
+  });
+
+  const existing = getSavedDrafts();
+  const byId = new Map<string, SavedDraft>();
+  for (const d of existing) {
+    byId.set(d.id, d);
+  }
+  for (const d of validDrafts) {
+    byId.set(d.id, {
+      ...d,
+      createdAt: d.createdAt || Date.now(),
+      updatedAt: d.updatedAt || Date.now(),
+    });
+  }
+
+  const merged = Array.from(byId.values()).sort(
+    (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)
+  );
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  return { importedCount: validDrafts.length, drafts: merged };
 }
 
 /**

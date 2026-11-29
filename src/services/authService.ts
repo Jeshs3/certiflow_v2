@@ -5,10 +5,11 @@ export interface OfficerUser {
 }
 
 const TOKEN_STORAGE_KEY = 'certiflow_admin_token_v1';
+const OFFLINE_OFFICER_KEY = 'certiflow_offline_officer_v1';
 
 export function getStoredAuthToken(): string | null {
   try {
-    return sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || sessionStorage.getItem(TOKEN_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -17,9 +18,41 @@ export function getStoredAuthToken(): string | null {
 export function setStoredAuthToken(token: string | null): void {
   try {
     if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
       sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
     } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
       sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+export function getCachedOfflineOfficer(): OfficerUser | null {
+  try {
+    const raw = localStorage.getItem(OFFLINE_OFFICER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<OfficerUser>;
+    if (parsed && typeof parsed.username === 'string' && typeof parsed.name === 'string') {
+      return {
+        username: parsed.username,
+        name: parsed.name,
+        role: 'admin_officer',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function setCachedOfflineOfficer(user: OfficerUser | null): void {
+  try {
+    if (user) {
+      localStorage.setItem(OFFLINE_OFFICER_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(OFFLINE_OFFICER_KEY);
     }
   } catch {
     // Ignore storage errors in restricted environments
@@ -83,6 +116,12 @@ export async function fetchAuthSession(): Promise<{
   user?: OfficerUser;
   backendError?: string;
 }> {
+  const cachedOfficer = getCachedOfflineOfficer();
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine && cachedOfficer) {
+    return { authenticated: true, user: cachedOfficer };
+  }
+
   try {
     const res = await fetch('/api/auth/session', {
       method: 'GET',
@@ -92,9 +131,14 @@ export async function fetchAuthSession(): Promise<{
       },
     });
     if (res.status === 401) {
+      setStoredAuthToken(null);
+      setCachedOfflineOfficer(null);
       return { authenticated: false };
     }
     if (!res.ok) {
+      if (cachedOfficer && res.status >= 500) {
+        return { authenticated: true, user: cachedOfficer };
+      }
       const data = await safeParseJson<{ error?: string }>(res);
       return {
         authenticated: false,
@@ -106,10 +150,15 @@ export async function fetchAuthSession(): Promise<{
     }
     const data = await safeParseJson<{ authenticated?: boolean; user?: OfficerUser }>(res);
     if (data?.authenticated && data.user) {
+      setCachedOfflineOfficer(data.user);
       return { authenticated: true, user: data.user };
     }
+    setCachedOfflineOfficer(null);
     return { authenticated: false };
   } catch {
+    if (cachedOfficer) {
+      return { authenticated: true, user: cachedOfficer };
+    }
     return {
       authenticated: false,
       backendError:
@@ -146,6 +195,7 @@ export async function loginAdminOfficer(
     if (data.token) {
       setStoredAuthToken(data.token);
     }
+    setCachedOfflineOfficer(data.user);
     return { ok: true, user: data.user };
   } catch {
     return {
@@ -168,6 +218,7 @@ export async function logoutAdminOfficer(): Promise<void> {
     // Best-effort server logout
   } finally {
     setStoredAuthToken(null);
+    setCachedOfflineOfficer(null);
   }
 }
 

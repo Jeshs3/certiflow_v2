@@ -11,6 +11,8 @@ import {
   Minimize2,
 } from 'lucide-react';
 import { IconTooltip } from './IconTooltip';
+import { OfflineIndicator } from './OfflineIndicator';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   currentView: 'dashboard' | 'birth' | 'marriage' | 'drafts' | 'about' | 'help' | 'field-mapper';
@@ -51,6 +53,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="text-[11px] text-blue-100 font-medium tracking-wide block">
               Certificate Template Generator
             </span>
+            <OfflineIndicator variant="header" />
           </div>
         </div>
 
@@ -160,6 +163,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
             </button>
           </IconTooltip>
+
+          <PWAInstallButton />
 
           {/* Icon-only Sign Out with Hover Label */}
           {onLogout && (

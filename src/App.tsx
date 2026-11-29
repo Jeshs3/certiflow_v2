@@ -22,10 +22,15 @@ import {
   getSavedDrafts,
   getSessionCount,
   incrementSessionCount,
+  loadWorkspaceSnapshot,
   printCertificate,
   saveDraft,
+  saveWorkspaceSnapshot,
+  WorkspaceAutoSaveSnapshot,
+  WorkspaceView,
 } from './utils/certificateUtils';
 import { Navbar } from './components/Navbar';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { DashboardView } from './components/DashboardView';
 import { BirthCertificateForm } from './components/BirthCertificateForm';
 import { MarriageCertificateForm } from './components/MarriageCertificateForm';
@@ -46,6 +51,7 @@ import {
   OfficerUser,
   recordBackendExport,
 } from './services/authService';
+import { prefetchOfflineLocationsBundle } from './services/philatlasService';
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
 import {
   downloadPdfBytes,
@@ -59,31 +65,60 @@ import {
 import { PdfPageCanvas } from './components/PdfPageCanvas';
 import { PdfTemplateConfig } from './types/pdfMapping';
 
+const ALLOWED_RESTORE_VIEWS = new Set<WorkspaceView>([
+  'dashboard',
+  'birth',
+  'marriage',
+  'drafts',
+  'about',
+  'help',
+]);
+
 export default function App() {
+  const [initialSnapshot] = useState(() => loadWorkspaceSnapshot());
+
   const [authChecking, setAuthChecking] = useState<boolean>(true);
   const [officer, setOfficer] = useState<OfficerUser | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [exportsCount, setExportsCount] = useState<number>(() => getSessionCount());
 
-  const [currentView, setCurrentView] = useState<
-    'dashboard' | 'birth' | 'marriage' | 'drafts' | 'about' | 'help' | 'field-mapper'
-  >('dashboard');
+  const [currentView, setCurrentView] = useState<WorkspaceView>(() =>
+    initialSnapshot?.currentView && ALLOWED_RESTORE_VIEWS.has(initialSnapshot.currentView)
+      ? initialSnapshot.currentView
+      : 'dashboard'
+  );
 
-  // Birth Certificate State (blank by default for new registries)
-  const [birthData, setBirthData] = useState<BirthCertificateData>(INITIAL_BIRTH_DATA);
-  const [birthStyle, setBirthStyle] = useState<CertificateStyle>(DEFAULT_BIRTH_STYLE);
+  // Birth Certificate State (restored from browser auto-save or blank by default)
+  const [birthData, setBirthData] = useState<BirthCertificateData>(
+    () => initialSnapshot?.birthData || INITIAL_BIRTH_DATA
+  );
+  const [birthStyle, setBirthStyle] = useState<CertificateStyle>(
+    () => initialSnapshot?.birthStyle || DEFAULT_BIRTH_STYLE
+  );
 
-  // Marriage Certificate State (blank by default for new registries)
-  const [marriageData, setMarriageData] = useState<MarriageCertificateData>(INITIAL_MARRIAGE_DATA);
-  const [marriageStyle, setMarriageStyle] = useState<CertificateStyle>(DEFAULT_MARRIAGE_STYLE);
+  // Marriage Certificate State (restored from browser auto-save or blank by default)
+  const [marriageData, setMarriageData] = useState<MarriageCertificateData>(
+    () => initialSnapshot?.marriageData || INITIAL_MARRIAGE_DATA
+  );
+  const [marriageStyle, setMarriageStyle] = useState<CertificateStyle>(
+    () => initialSnapshot?.marriageStyle || DEFAULT_MARRIAGE_STYLE
+  );
 
   // Active Draft tracking & session key so opened drafts can start in preview-table lock or direct Edit mode
-  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
-  const [isOpenedDraft, setIsOpenedDraft] = useState<boolean>(false);
-  const [draftStartEditable, setDraftStartEditable] = useState<boolean>(false);
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(
+    () => initialSnapshot?.activeDraftId ?? null
+  );
+  const [isOpenedDraft, setIsOpenedDraft] = useState<boolean>(
+    () => Boolean(initialSnapshot?.isOpenedDraft)
+  );
+  const [draftStartEditable, setDraftStartEditable] = useState<boolean>(
+    () => Boolean(initialSnapshot?.draftStartEditable)
+  );
   const [formSessionKey, setFormSessionKey] = useState<number>(0);
-  const [multipleBirthChildNumber, setMultipleBirthChildNumber] = useState<number>(1);
-  const [draftsCount, setDraftsCount] = useState<number>(0);
+  const [multipleBirthChildNumber, setMultipleBirthChildNumber] = useState<number>(
+    () => initialSnapshot?.multipleBirthChildNumber || 1
+  );
+  const [draftsCount, setDraftsCount] = useState<number>(() => getSavedDrafts().length);
   const [printDataOnly, setPrintDataOnly] = useState<boolean>(true);
 
   // Mobile view switcher: 'form' | 'preview'
@@ -141,6 +176,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    prefetchOfflineLocationsBundle();
     const initAuth = async () => {
       const session = await fetchAuthSession();
       if (!active) return;
@@ -166,6 +202,94 @@ export default function App() {
     const list = getSavedDrafts();
     setDraftsCount(list.length);
   }, [currentView]);
+
+  const latestSnapshotRef = useRef<WorkspaceAutoSaveSnapshot | null>(null);
+  const hasMountedAutoSaveRef = useRef<boolean>(false);
+
+  const persistWorkspaceAndActiveDraft = (snapshot: WorkspaceAutoSaveSnapshot) => {
+    saveWorkspaceSnapshot(snapshot);
+    if (snapshot.activeDraftId && (snapshot.currentView === 'birth' || snapshot.currentView === 'marriage')) {
+      const existing = getSavedDrafts().find((d) => d.id === snapshot.activeDraftId);
+      if (existing && existing.type === snapshot.currentView) {
+        const isBirth = snapshot.currentView === 'birth';
+        const title = isBirth
+          ? snapshot.birthData.child.fullName ||
+            snapshot.birthData.child.firstName ||
+            existing.title ||
+            'Untitled Birth Certificate'
+          : `${snapshot.marriageData.groom.firstName || 'Groom'} & ${
+              snapshot.marriageData.bride.firstName || 'Bride'
+            }`;
+        saveDraft({
+          id: existing.id,
+          type: existing.type,
+          title,
+          createdAt: existing.createdAt,
+          updatedAt: Date.now(),
+          birthData: isBirth ? snapshot.birthData : undefined,
+          marriageData: !isBirth ? snapshot.marriageData : undefined,
+          style: isBirth ? snapshot.birthStyle : snapshot.marriageStyle,
+        });
+      }
+    }
+  };
+
+  useEffect(() => {
+    const snapshot: WorkspaceAutoSaveSnapshot = {
+      currentView,
+      birthData,
+      birthStyle,
+      marriageData,
+      marriageStyle,
+      activeDraftId,
+      isOpenedDraft,
+      draftStartEditable,
+      multipleBirthChildNumber,
+      updatedAt: Date.now(),
+    };
+    latestSnapshotRef.current = snapshot;
+
+    if (!hasMountedAutoSaveRef.current) {
+      hasMountedAutoSaveRef.current = true;
+      saveWorkspaceSnapshot(snapshot);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      persistWorkspaceAndActiveDraft(snapshot);
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    currentView,
+    birthData,
+    birthStyle,
+    marriageData,
+    marriageStyle,
+    activeDraftId,
+    isOpenedDraft,
+    draftStartEditable,
+    multipleBirthChildNumber,
+  ]);
+
+  useEffect(() => {
+    const flushAutoSave = () => {
+      if (latestSnapshotRef.current) {
+        persistWorkspaceAndActiveDraft(latestSnapshotRef.current);
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushAutoSave();
+      }
+    };
+    window.addEventListener('pagehide', flushAutoSave);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushAutoSave);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -645,7 +769,12 @@ export default function App() {
   }
 
   if (!officer) {
-    return <AdminLoginView onLoginSuccess={handleLoginSuccess} initialError={sessionError} />;
+    return (
+      <>
+        <AdminLoginView onLoginSuccess={handleLoginSuccess} initialError={sessionError} />
+        <OfflineIndicator />
+      </>
+    );
   }
 
   const isCertView = currentView === 'birth' || currentView === 'marriage';
@@ -970,6 +1099,7 @@ export default function App() {
           <SavedDraftsView
             onLoadDraft={handleLoadDraft}
             onNavigateToGenerator={handleStartNewCertificate}
+            onDraftsChange={setDraftsCount}
           />
         )}
 

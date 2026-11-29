@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bgGrad)" />
+  <!-- Certificate Folio Sheet -->
+  <path d="M140 96h172l76 76v228a20 20 0 0 1-20 20H140a20 20 0 0 1-20-20V116a20 20 0 0 1 20-20z" fill="#FFFFFF" />
+  <!-- Folded Corner -->
+  <path d="M312 96v56a20 20 0 0 0 20 20h56l-76-76z" fill="#BFDBFE" />
+  <!-- Certificate Header Bar -->
+  <rect x="160" y="148" width="124" height="18" rx="6" fill="#1E3A8A" />
+  <!-- Certificate Lines -->
+  <rect x="160" y="196" width="184" height="14" rx="5" fill="#CBD5E1" />
+  <rect x="160" y="230" width="184" height="14" rx="5" fill="#CBD5E1" />
+  <rect x="160" y="264" width="136" height="14" rx="5" fill="#CBD5E1" />
+  <rect x="160" y="314" width="96" height="14" rx="5" fill="#94A3B8" />
+  <!-- Official Seal / Check Badge -->
+  <circle cx="348" cy="348" r="68" fill="#10B981" stroke="#FFFFFF" stroke-width="14" />
+  <path d="M318 349l20 20 42-44" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
