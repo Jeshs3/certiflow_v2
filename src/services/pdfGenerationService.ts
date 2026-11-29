@@ -339,7 +339,18 @@ function resolveFieldValueRaw(
         ? normalizeNotApplicable((colb?.parentsMarriageDateMonth || '').trim()).toUpperCase()
         : '';
 
+    const normalizedFallbackDate20a = normalizeNotApplicable(fallbackDatePart).trim().toUpperCase();
+    const isDateForgottenOrNa =
+      freeTextDate20a === 'FORGOTTEN' ||
+      freeTextDate20a === 'N/A' ||
+      (!freeTextDate20a &&
+        !colb?.parentsMarriageDateMonth?.trim() &&
+        !colb?.parentsMarriageDateDay?.trim() &&
+        !colb?.parentsMarriageDateYear?.trim() &&
+        (normalizedFallbackDate20a === 'FORGOTTEN' || normalizedFallbackDate20a === 'N/A'));
+
     if (dataPath === 'colb.parentsMarriageDate') {
+      if (isDateForgottenOrNa) return sanitizePdfText(freeTextDate20a || normalizedFallbackDate20a);
       if (freeTextDate20a) return sanitizePdfText(freeTextDate20a);
       const explicitDate = [
         colb?.parentsMarriageDateMonth,
@@ -352,6 +363,7 @@ function resolveFieldValueRaw(
       return sanitizePdfText(formatDateMMMMCommaDDYYYY(explicitDate || fallbackDatePart));
     }
     if (dataPath === 'colb.parentsMarriagePlace') {
+      if (isDateForgottenOrNa) return 'N/A';
       const explicitPlace = [
         colb?.parentsMarriagePlaceCity,
         colb?.parentsMarriagePlaceProvince,
@@ -363,7 +375,7 @@ function resolveFieldValueRaw(
       return sanitizePdfText((fallbackPlacePart || explicitPlace).toUpperCase());
     }
     if (dataPath === 'colb.parentsMarriageDateMonth') {
-      if (freeTextDate20a) return '';
+      if (freeTextDate20a || isDateForgottenOrNa) return '';
       if (colb?.parentsMarriageDateMonth) return sanitizePdfText(colb.parentsMarriageDateMonth.toUpperCase());
       const parsed = parseIsoDateToColbParts(fallbackDatePart);
       if (parsed) return sanitizePdfText(parsed.monthName);
@@ -371,6 +383,7 @@ function resolveFieldValueRaw(
       return sanitizePdfText((md[0] || '').toUpperCase());
     }
     if (dataPath === 'colb.parentsMarriageDateDay') {
+      if (isDateForgottenOrNa) return sanitizePdfText(freeTextDate20a || normalizedFallbackDate20a);
       if (freeTextDate20a) return sanitizePdfText(freeTextDate20a);
       if (colb?.parentsMarriageDateDay) return sanitizePdfText(colb.parentsMarriageDateDay.toUpperCase());
       const parsed = parseIsoDateToColbParts(fallbackDatePart);
@@ -379,7 +392,7 @@ function resolveFieldValueRaw(
       return sanitizePdfText((md[1] || '').toUpperCase());
     }
     if (dataPath === 'colb.parentsMarriageDateYear') {
-      if (freeTextDate20a) return '';
+      if (freeTextDate20a || isDateForgottenOrNa) return '';
       if (colb?.parentsMarriageDateYear) return sanitizePdfText(colb.parentsMarriageDateYear.toUpperCase());
       const parsed = parseIsoDateToColbParts(fallbackDatePart);
       if (parsed) return sanitizePdfText(parsed.year);
@@ -391,15 +404,21 @@ function resolveFieldValueRaw(
       dataPath === 'colb.parentsMarriagePlaceProvince' ||
       dataPath === 'colb.parentsMarriagePlaceCountry'
     ) {
+      if (isDateForgottenOrNa) return 'N/A';
       const directVal = getByDotPath(data, dataPath);
       if (typeof directVal === 'string' && directVal.trim()) {
         return sanitizePdfText(directVal.toUpperCase());
       }
-      const locs = fallbackPlacePart.split(',').map((s) => s.trim()).filter(Boolean);
+      const locs = fallbackPlacePart.split(',').map((s) => normalizeNotApplicable(s).trim()).filter(Boolean);
+      if (locs.length > 0 && locs.every((l) => l.toUpperCase() === 'N/A')) {
+        return 'N/A';
+      }
       if (dataPath === 'colb.parentsMarriagePlaceCity') return sanitizePdfText((locs[0] || '').toUpperCase());
       if (dataPath === 'colb.parentsMarriagePlaceProvince') return sanitizePdfText((locs[1] || '').toUpperCase());
       if (dataPath === 'colb.parentsMarriagePlaceCountry') {
-        return sanitizePdfText((locs[2] || (locs.length > 0 ? 'PHILIPPINES' : '')).toUpperCase());
+        return sanitizePdfText(
+          (locs[2] || (locs.length > 0 && locs[0].toUpperCase() !== 'N/A' ? 'PHILIPPINES' : '')).toUpperCase()
+        );
       }
     }
   }
@@ -666,14 +685,31 @@ function resolveFieldValueRaw(
     case 'colb.delayedParentsMarriagePlace': {
       const effectiveDelayedParentsStatus =
         colb?.delayedParentsStatus ||
-        (colb?.parentsMarried === false || colb?.parentsMarriageDatePlace?.includes('NOT MARRIED')
+        (colb?.parentsMarried === false || colb?.parentsMarriageDatePlace?.toUpperCase().includes('NOT MARRIED')
           ? 'not_married'
           : 'married');
       if (effectiveDelayedParentsStatus !== 'married') return '';
+
+      const collapseAllNA = (placeText: string): string => {
+        const parts = placeText
+          .split(',')
+          .map((s) => normalizeNotApplicable(s).trim().toUpperCase())
+          .filter(Boolean);
+        if (parts.length > 0 && parts.every((p) => p === 'N/A')) return 'N/A';
+        return parts.join(', ');
+      };
+
       const raw = colb?.delayedParentsMarriageDatePlace || '';
+      let delayedDateCheck = '';
       if (raw.trim()) {
         const atIdx = raw.toLowerCase().indexOf(' at ');
         const dashIdx = raw.indexOf(' - ');
+        delayedDateCheck =
+          atIdx >= 0
+            ? raw.slice(0, atIdx).trim()
+            : dashIdx >= 0
+            ? raw.slice(0, dashIdx).trim()
+            : raw.split('-')[0]?.trim() || '';
         const placeStr =
           atIdx >= 0
             ? raw.slice(atIdx + 4).trim()
@@ -682,7 +718,7 @@ function resolveFieldValueRaw(
             : raw.includes('-')
             ? raw.split('-').slice(1).join('-').trim()
             : '';
-        if (placeStr) return sanitizePdfText(placeStr.toUpperCase());
+        if (placeStr) return sanitizePdfText(collapseAllNA(placeStr));
       }
       const discretePlace = [
         colb?.parentsMarriagePlaceCity,
@@ -692,11 +728,19 @@ function resolveFieldValueRaw(
         .filter(Boolean)
         .join(', ')
         .trim();
-      if (discretePlace) return sanitizePdfText(discretePlace.toUpperCase());
+      if (discretePlace) return sanitizePdfText(collapseAllNA(discretePlace));
       const item20Raw = colb?.parentsMarriageDatePlace || '';
-      if (item20Raw && !item20Raw.includes('NOT MARRIED')) {
+      if (item20Raw && !item20Raw.toUpperCase().includes('NOT MARRIED')) {
         const dashIdx = item20Raw.indexOf(' - ');
         const atIdx = item20Raw.toLowerCase().indexOf(' at ');
+        if (!delayedDateCheck) {
+          delayedDateCheck =
+            dashIdx >= 0
+              ? item20Raw.slice(0, dashIdx).trim()
+              : atIdx >= 0
+              ? item20Raw.slice(0, atIdx).trim()
+              : item20Raw.split('-')[0]?.trim() || '';
+        }
         const placeStr =
           dashIdx >= 0
             ? item20Raw.slice(dashIdx + 3).trim()
@@ -705,7 +749,21 @@ function resolveFieldValueRaw(
             : item20Raw.includes('-')
             ? item20Raw.split('-').slice(1).join('-').trim()
             : '';
-        return sanitizePdfText(placeStr.toUpperCase());
+        if (placeStr) return sanitizePdfText(collapseAllNA(placeStr));
+      }
+      if (!delayedDateCheck) {
+        delayedDateCheck = [
+          colb?.parentsMarriageDateMonth,
+          colb?.parentsMarriageDateDay,
+          colb?.parentsMarriageDateYear,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+      }
+      const normalizedDelayedDate = normalizeNotApplicable(delayedDateCheck).trim().toUpperCase();
+      if (normalizedDelayedDate === 'FORGOTTEN' || normalizedDelayedDate === 'N/A') {
+        return 'N/A';
       }
       return '';
     }

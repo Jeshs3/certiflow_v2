@@ -198,12 +198,16 @@ export const SearchableLocationDropdown: React.FC<SearchableLocationDropdownProp
                     setIsOpen(false);
                   } else if (e.key === 'Enter') {
                     e.preventDefault();
-                    if (visibleOptions.length > 0) {
+                    if (
+                      allowCustom &&
+                      trimmedQuery &&
+                      (trimmedQuery.toUpperCase() === 'N/A' || visibleOptions.length === 0)
+                    ) {
+                      onSelect(trimmedQuery.toUpperCase());
+                      setIsOpen(false);
+                    } else if (visibleOptions.length > 0) {
                       const picked = visibleOptions[0];
                       onSelect(picked.value.toUpperCase(), picked);
-                      setIsOpen(false);
-                    } else if (allowCustom && trimmedQuery) {
-                      onSelect(trimmedQuery.toUpperCase());
                       setIsOpen(false);
                     }
                   }
@@ -380,17 +384,29 @@ export const PhilippineAddressSelector: React.FC<PhilippineAddressSelectorProps>
 
   const autoCountrySyncedRef = useRef<string>('');
 
+  const isNonPhilippinePlaceholder = (val?: string): boolean => {
+    const upper = (val || '').trim().toUpperCase();
+    return (
+      upper === 'N/A' ||
+      upper === 'NOT APPLICABLE' ||
+      upper === 'FORGOTTEN' ||
+      upper === 'NOT MARRIED'
+    );
+  };
+
   const matchedProvince = useMemo(() => {
     const provTrim = (province || '').trim();
-    if (!provTrim || provinces.length === 0) return null;
+    if (!provTrim || isNonPhilippinePlaceholder(provTrim) || provinces.length === 0) return null;
     const norm = normalizePhilatlasKey(provTrim);
     return (
       provinces.find((p) => normalizePhilatlasKey(p.name) === norm) ||
-      provinces.find(
-        (p) =>
-          normalizePhilatlasKey(p.name).includes(norm) ||
-          norm.includes(normalizePhilatlasKey(p.name))
-      ) ||
+      (norm.length >= 3
+        ? provinces.find(
+            (p) =>
+              normalizePhilatlasKey(p.name).includes(norm) ||
+              norm.includes(normalizePhilatlasKey(p.name))
+          )
+        : undefined) ||
       null
     );
   }, [province, provinces]);
@@ -398,7 +414,7 @@ export const PhilippineAddressSelector: React.FC<PhilippineAddressSelectorProps>
   // 2. Match province name -> provincePath & load municipalities
   useEffect(() => {
     const provTrim = (province || '').trim();
-    if (!provTrim) {
+    if (!provTrim || isNonPhilippinePlaceholder(provTrim)) {
       setSelectedProvincePath('');
       setMunicipalities([]);
       setSelectedMunicipalityPath('');
@@ -449,7 +465,12 @@ export const PhilippineAddressSelector: React.FC<PhilippineAddressSelectorProps>
   useEffect(() => {
     if (!showBarangay) return;
     const cityTrim = (cityMunicipality || '').trim();
-    if (!cityTrim || !province.trim()) {
+    if (
+      !cityTrim ||
+      !province.trim() ||
+      isNonPhilippinePlaceholder(cityTrim) ||
+      isNonPhilippinePlaceholder(province)
+    ) {
       setSelectedMunicipalityPath('');
       setBarangays([]);
       return;
@@ -458,11 +479,13 @@ export const PhilippineAddressSelector: React.FC<PhilippineAddressSelectorProps>
     const norm = normalizePhilatlasKey(cityTrim);
     const matched =
       municipalities.find((m) => normalizePhilatlasKey(m.name) === norm) ||
-      municipalities.find(
-        (m) =>
-          normalizePhilatlasKey(m.name).includes(norm) ||
-          norm.includes(normalizePhilatlasKey(m.name))
-      );
+      (norm.length >= 3
+        ? municipalities.find(
+            (m) =>
+              normalizePhilatlasKey(m.name).includes(norm) ||
+              norm.includes(normalizePhilatlasKey(m.name))
+          )
+        : undefined);
 
     if (!matched) {
       if (municipalities.length > 0) {
@@ -978,15 +1001,27 @@ export const ColbStreetBarangayAddressInput: React.FC<ColbStreetBarangayAddressI
 
   const matchedProvince = useMemo(() => {
     const provTrim = (province || '').trim();
-    if (!provTrim || provinces.length === 0) return null;
+    const upper = provTrim.toUpperCase();
+    if (
+      !provTrim ||
+      upper === 'N/A' ||
+      upper === 'NOT APPLICABLE' ||
+      upper === 'FORGOTTEN' ||
+      upper === 'NOT MARRIED' ||
+      provinces.length === 0
+    ) {
+      return null;
+    }
     const norm = normalizePhilatlasKey(provTrim);
     return (
       provinces.find((p) => normalizePhilatlasKey(p.name) === norm) ||
-      provinces.find(
-        (p) =>
-          normalizePhilatlasKey(p.name).includes(norm) ||
-          norm.includes(normalizePhilatlasKey(p.name))
-      ) ||
+      (norm.length >= 3
+        ? provinces.find(
+            (p) =>
+              normalizePhilatlasKey(p.name).includes(norm) ||
+              norm.includes(normalizePhilatlasKey(p.name))
+          )
+        : undefined) ||
       null
     );
   }, [province, provinces]);
@@ -1054,18 +1089,29 @@ export const ColbStreetBarangayAddressInput: React.FC<ColbStreetBarangayAddressI
 
   useEffect(() => {
     const cityTrim = (cityMunicipality || '').trim();
-    if (!cityTrim || !province.trim()) {
+    const cityUpper = cityTrim.toUpperCase();
+    const provUpper = province.trim().toUpperCase();
+    if (
+      !cityTrim ||
+      !province.trim() ||
+      cityUpper === 'N/A' ||
+      cityUpper === 'NOT APPLICABLE' ||
+      provUpper === 'N/A' ||
+      provUpper === 'NOT APPLICABLE'
+    ) {
       setBarangays([]);
       return;
     }
     const norm = normalizePhilatlasKey(cityTrim);
     const matched =
       municipalities.find((m) => normalizePhilatlasKey(m.name) === norm) ||
-      municipalities.find(
-        (m) =>
-          normalizePhilatlasKey(m.name).includes(norm) ||
-          norm.includes(normalizePhilatlasKey(m.name))
-      );
+      (norm.length >= 3
+        ? municipalities.find(
+            (m) =>
+              normalizePhilatlasKey(m.name).includes(norm) ||
+              norm.includes(normalizePhilatlasKey(m.name))
+          )
+        : undefined);
     if (!matched) {
       if (municipalities.length > 0) setBarangays([]);
       return;

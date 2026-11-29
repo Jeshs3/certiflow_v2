@@ -10,6 +10,7 @@ import { parseDateComponents } from '../utils/dataBinding';
 import { splitFullNameParts } from '../services/pdfGenerationService';
 import {
   formatDateMMMMCommaDDYYYY,
+  normalizeNotApplicable,
   parseIsoDateToColbParts,
 } from '../utils/certificateUtils';
 
@@ -601,6 +602,23 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                         .join(', ')
                         .trim();
                     }
+                    const normalizedPlaceSegments = (placePart || '')
+                      .split(',')
+                      .map((s) => normalizeNotApplicable(s).trim().toUpperCase())
+                      .filter(Boolean);
+                    const cleanPlacePart =
+                      normalizedPlaceSegments.length > 0 &&
+                      normalizedPlaceSegments.every((s) => s === 'N/A')
+                        ? 'N/A'
+                        : normalizedPlaceSegments.join(', ');
+                    const upperFormattedDate = normalizeNotApplicable(formattedDatePart || '')
+                      .trim()
+                      .toUpperCase();
+                    const effectivePlacePart =
+                      cleanPlacePart ||
+                      (upperFormattedDate === 'FORGOTTEN' || upperFormattedDate === 'N/A'
+                        ? 'N/A'
+                        : '');
                     const fatherFallbackName =
                       [colb?.fatherFirstName, colb?.fatherMiddleName, colb?.fatherLastName]
                         .filter(Boolean)
@@ -619,9 +637,9 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                               label={
                                 <span className="block w-full text-justify leading-relaxed">
                                   married on{' '}
-                                  {renderCmBlank(showDelayed && !isDelayedNotMarried ? formattedDatePart : '', '4.5cm')}{' '}
+                                  {renderCmBlank(showDelayed && !isDelayedNotMarried ? upperFormattedDate : '', '4.5cm')}{' '}
                                   at{' '}
-                                  {renderCmBlank(showDelayed && !isDelayedNotMarried ? (placePart || '').toUpperCase() : '', '3.8cm')}
+                                  {renderCmBlank(showDelayed && !isDelayedNotMarried ? effectivePlacePart : '', '3.8cm')}
                                   <br />
                                   {renderCmBlank('', '8.5cm')}.
                                 </span>
@@ -1584,8 +1602,11 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                 !/^(JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER)$/i.test(
                   mMonth.trim()
                 )
-                  ? mMonth.trim().toUpperCase()
+                  ? normalizeNotApplicable(mMonth.trim()).toUpperCase()
                   : '';
+
+              const isDateForgottenOrNa =
+                freeText20a === 'FORGOTTEN' || freeText20a === 'N/A';
 
               let pCity = colb?.parentsMarriagePlaceCity || '';
               let pProvince = colb?.parentsMarriagePlaceProvince || '';
@@ -1602,8 +1623,12 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                     ? rawCombined.slice(dashIdx + 3).trim()
                     : rawCombined.split('-')[1]?.trim();
                 if (placePart) {
-                  const locs = placePart.split(',').map((s) => s.trim());
-                  if (locs.length >= 3) {
+                  const locs = placePart.split(',').map((s) => normalizeNotApplicable(s).trim());
+                  if (locs.length > 0 && locs.every((l) => l.toUpperCase() === 'N/A')) {
+                    pCity = 'N/A';
+                    pProvince = 'N/A';
+                    pCountry = 'N/A';
+                  } else if (locs.length >= 3) {
                     pCity = locs[0];
                     pProvince = locs[1];
                     pCountry = locs[2];
@@ -1613,7 +1638,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                     pCountry = 'PHILIPPINES';
                   } else {
                     pCity = locs[0];
-                    pCountry = 'PHILIPPINES';
+                    pCountry = locs[0]?.toUpperCase() === 'N/A' ? 'N/A' : 'PHILIPPINES';
                   }
                 }
               }
@@ -1700,21 +1725,21 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                         <div className="min-w-0">
                           <BoundBox bindingId="parents.marriagePlaceCity" token="{{parents.marriagePlaceCity}}">
                             <p data-print-value="true" className="font-helvetica font-bold text-[8.5pt] uppercase truncate text-black min-h-[14px] leading-tight">
-                              {blankMode ? '' : (isNotMarried ? 'N/A' : pCity)}
+                              {blankMode ? '' : (isNotMarried || isDateForgottenOrNa ? 'N/A' : pCity)}
                             </p>
                           </BoundBox>
                         </div>
                         <div className="min-w-0">
                           <BoundBox bindingId="parents.marriagePlaceProvince" token="{{parents.marriagePlaceProvince}}">
                             <p data-print-value="true" className="font-helvetica font-bold text-[8.5pt] uppercase truncate text-black min-h-[14px] leading-tight">
-                              {blankMode ? '' : (isNotMarried ? 'N/A' : pProvince)}
+                              {blankMode ? '' : (isNotMarried || isDateForgottenOrNa ? 'N/A' : pProvince)}
                             </p>
                           </BoundBox>
                         </div>
                         <div className="min-w-0">
                           <BoundBox bindingId="parents.marriagePlaceCountry" token="{{parents.marriagePlaceCountry}}">
                             <p data-print-value="true" className="font-helvetica font-bold text-[8.5pt] uppercase truncate text-black min-h-[14px] leading-tight">
-                              {blankMode ? '' : (isNotMarried ? 'N/A' : pCountry)}
+                              {blankMode ? '' : (isNotMarried || isDateForgottenOrNa ? 'N/A' : pCountry)}
                             </p>
                           </BoundBox>
                         </div>

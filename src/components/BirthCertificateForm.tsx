@@ -273,6 +273,11 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
       .toUpperCase();
   };
 
+  const isForgottenOrNaMarriageDate = (dateStr?: string): boolean => {
+    const norm = normalizeNotApplicable((dateStr || '').trim()).toUpperCase();
+    return norm === 'FORGOTTEN' || norm === 'N/A';
+  };
+
   const syncItem20ToDelayedItem4 = (nextColb: ColbDetails, fatherFull: string): ColbDetails => {
     const isMarried =
       nextColb.parentsMarried !== false && !nextColb.parentsMarriageDatePlace?.includes('NOT MARRIED');
@@ -286,15 +291,17 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
         nextColb.parentsMarriageDateDay,
         nextColb.parentsMarriageDateYear
       );
-      const placeStr = [
+      const placeParts = [
         nextColb.parentsMarriagePlaceCity,
         nextColb.parentsMarriagePlaceProvince,
         nextColb.parentsMarriagePlaceCountry,
       ]
-        .filter(Boolean)
-        .join(', ')
-        .trim()
-        .toUpperCase();
+        .map((p) => (p || '').trim().toUpperCase())
+        .filter(Boolean);
+      const isAllNA = placeParts.length > 0 && placeParts.every((p) => p === 'N/A');
+      const placeStr = isAllNA
+        ? 'N/A'
+        : placeParts.join(', ') || (isForgottenOrNaMarriageDate(dateStr) ? 'N/A' : '');
       if (dateStr || placeStr) {
         updated.delayedParentsMarriageDatePlace = [dateStr, placeStr].filter(Boolean).join(' AT ');
       } else if (
@@ -383,6 +390,16 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
           nextColb.parentsMarriageDateDay,
           nextColb.parentsMarriageDateYear
         );
+        if (
+          (field === 'parentsMarriageDateMonth' ||
+            field === 'parentsMarriageDateDay' ||
+            field === 'parentsMarriageDateYear') &&
+          isForgottenOrNaMarriageDate(dPart)
+        ) {
+          nextColb.parentsMarriagePlaceCity = 'N/A';
+          nextColb.parentsMarriagePlaceProvince = 'N/A';
+          nextColb.parentsMarriagePlaceCountry = 'N/A';
+        }
         const pPart = [
           nextColb.parentsMarriagePlaceCity,
           nextColb.parentsMarriagePlaceProvince,
@@ -396,9 +413,22 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
           nextColb.parentsMarriageDatePlace = [dPart, pPart].filter(Boolean).join(' - ');
         }
       } else if (field === 'parentsMarriageDatePlace' && typeof val === 'string' && !val.includes('NOT MARRIED')) {
+        const atIdx = val.toLowerCase().indexOf(' at ');
         const dashIdx = val.indexOf(' - ');
-        const dateStr = dashIdx >= 0 ? val.slice(0, dashIdx).trim() : val.split('-')[0]?.trim() || '';
-        const placeStr = dashIdx >= 0 ? val.slice(dashIdx + 3).trim() : val.includes('-') ? val.split('-').slice(1).join('-').trim() : '';
+        const dateStr =
+          dashIdx >= 0
+            ? val.slice(0, dashIdx).trim()
+            : atIdx >= 0
+            ? val.slice(0, atIdx).trim()
+            : val.split('-')[0]?.trim() || '';
+        const placeStr =
+          dashIdx >= 0
+            ? val.slice(dashIdx + 3).trim()
+            : atIdx >= 0
+            ? val.slice(atIdx + 4).trim()
+            : val.includes('-')
+            ? val.split('-').slice(1).join('-').trim()
+            : '';
         if (dateStr) {
           const parsed = parseIsoDateToColbParts(dateStr);
           if (parsed) {
@@ -420,10 +450,21 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
           }
         }
         if (placeStr) {
-          const locs = placeStr.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
-          nextColb.parentsMarriagePlaceCity = locs[0] || '';
-          nextColb.parentsMarriagePlaceProvince = locs[1] || '';
-          nextColb.parentsMarriagePlaceCountry = locs[2] || (locs.length > 0 ? 'PHILIPPINES' : '');
+          const locs = placeStr.split(',').map((s) => normalizeNotApplicable(s).trim().toUpperCase()).filter(Boolean);
+          if (locs.length > 0 && locs.every((l) => l === 'N/A')) {
+            nextColb.parentsMarriagePlaceCity = 'N/A';
+            nextColb.parentsMarriagePlaceProvince = 'N/A';
+            nextColb.parentsMarriagePlaceCountry = 'N/A';
+          } else {
+            nextColb.parentsMarriagePlaceCity = locs[0] || '';
+            nextColb.parentsMarriagePlaceProvince = locs[1] || '';
+            nextColb.parentsMarriagePlaceCountry =
+              locs[2] || (locs.length > 0 && locs[0] !== 'N/A' ? 'PHILIPPINES' : '');
+          }
+        } else if (isForgottenOrNaMarriageDate(dateStr)) {
+          nextColb.parentsMarriagePlaceCity = 'N/A';
+          nextColb.parentsMarriagePlaceProvince = 'N/A';
+          nextColb.parentsMarriagePlaceCountry = 'N/A';
         }
       }
       const fatherFull =
@@ -1976,11 +2017,33 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                         : fromPicker
                         ? ''
                         : normalized.trim();
-                      const pPart = [
-                        currentColb.parentsMarriagePlaceCity,
-                        currentColb.parentsMarriagePlaceProvince,
-                        currentColb.parentsMarriagePlaceCountry,
-                      ]
+
+                      const prevDateStr = formatColbParentsMarriageDate(
+                        currentColb.parentsMarriageDateMonth,
+                        currentColb.parentsMarriageDateDay,
+                        currentColb.parentsMarriageDateYear
+                      );
+                      const wasForgottenOrNa = isForgottenOrNaMarriageDate(prevDateStr);
+                      const isNowForgottenOrNa =
+                        !fromPicker && !parts && isForgottenOrNaMarriageDate(normalized);
+
+                      const nextPlaceCity = isNowForgottenOrNa
+                        ? 'N/A'
+                        : wasForgottenOrNa && currentColb.parentsMarriagePlaceCity === 'N/A'
+                        ? ''
+                        : currentColb.parentsMarriagePlaceCity || '';
+                      const nextPlaceProvince = isNowForgottenOrNa
+                        ? 'N/A'
+                        : wasForgottenOrNa && currentColb.parentsMarriagePlaceProvince === 'N/A'
+                        ? ''
+                        : currentColb.parentsMarriagePlaceProvince || '';
+                      const nextPlaceCountry = isNowForgottenOrNa
+                        ? 'N/A'
+                        : wasForgottenOrNa && currentColb.parentsMarriagePlaceCountry === 'N/A'
+                        ? ''
+                        : currentColb.parentsMarriagePlaceCountry || '';
+
+                      const pPart = [nextPlaceCity, nextPlaceProvince, nextPlaceCountry]
                         .filter(Boolean)
                         .join(', ')
                         .trim()
@@ -1998,6 +2061,9 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                           parentsMarriageDateMonth: nextMonth,
                           parentsMarriageDateDay: nextDay,
                           parentsMarriageDateYear: nextYear,
+                          parentsMarriagePlaceCity: nextPlaceCity,
+                          parentsMarriagePlaceProvince: nextPlaceProvince,
+                          parentsMarriagePlaceCountry: nextPlaceCountry,
                           parentsMarriageDatePlace: [dPart, pPart].filter(Boolean).join(' - '),
                         },
                         fatherFull
@@ -2060,16 +2126,49 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[13px] font-medium text-slate-900">20b. Place of Marriage</span>
-                    <button
-                      type="button"
-                      onClick={copyChildBirthplaceToParentsMarriagePlace}
-                      className={shortcutBtnClass}
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>Same as Child&apos;s Birthplace</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const dPart = formatColbParentsMarriageDate(
+                            currentColb.parentsMarriageDateMonth,
+                            currentColb.parentsMarriageDateDay,
+                            currentColb.parentsMarriageDateYear
+                          );
+                          const fatherFull =
+                            formatName(
+                              currentColb.fatherFirstName || '',
+                              currentColb.fatherMiddleName || '',
+                              currentColb.fatherLastName || ''
+                            ) || father.fullName;
+                          const updatedColb = syncItem20ToDelayedItem4(
+                            {
+                              ...currentColb,
+                              parentsMarried: true,
+                              parentsMarriagePlaceCity: 'N/A',
+                              parentsMarriagePlaceProvince: 'N/A',
+                              parentsMarriagePlaceCountry: 'N/A',
+                              parentsMarriageDatePlace: [dPart, 'N/A, N/A, N/A'].filter(Boolean).join(' - '),
+                            },
+                            fatherFull
+                          );
+                          onChange({ ...data, colb: updatedColb });
+                        }}
+                        className={shortcutBtnClass}
+                      >
+                        <span>N/A</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={copyChildBirthplaceToParentsMarriagePlace}
+                        className={shortcutBtnClass}
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>Same as Child&apos;s Birthplace</span>
+                      </button>
+                    </div>
                   </div>
                   <PhilippineAddressSelector
                     variant="colb"
@@ -2951,8 +3050,8 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                     />
                     <div className="flex flex-wrap items-center gap-1.5">
                       {[
-                        { label: 'Forgotten', value: 'FORGOTTEN' },
-                        { label: 'N/A', value: 'N/A' },
+                        { label: 'Forgotten', value: 'FORGOTTEN AT N/A' },
+                        { label: 'N/A', value: 'N/A AT N/A' },
                       ].map((preset) => (
                         <button
                           key={preset.value}
