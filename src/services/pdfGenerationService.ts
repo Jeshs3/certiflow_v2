@@ -10,7 +10,6 @@ import { PH_COLB_102_CONFIG } from '../config/pdfTemplates/phColb102.config';
 import { PH_COM_97_CONFIG } from '../config/pdfTemplates/phCom97.config';
 import { COLB_DATA_BINDINGS, parseDateComponents } from '../utils/dataBinding';
 import {
-  formatDateMMMMCommaDDYYYY,
   formatDateMMMMDDYYYY,
   fromMonthDayYearToIso,
   normalizeNotApplicable,
@@ -207,7 +206,7 @@ function resolveFieldValueRaw(
     [data.child?.firstName, data.child?.middleName, data.child?.lastName].filter(Boolean).join(' ') ||
     data.child?.fullName ||
     '';
-  const page1BirthDateFormatted = formatDateMMMMCommaDDYYYY(data.child?.dateOfBirth);
+  const page1BirthDateFormatted = formatDateMMMMDDYYYY(data.child?.dateOfBirth);
   const page1BirthPlace = [
     data.child?.placeOfBirth || data.additional?.hospitalFacility,
     data.child?.cityMunicipality,
@@ -360,7 +359,7 @@ function resolveFieldValueRaw(
         .filter(Boolean)
         .join(' ')
         .trim();
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(explicitDate || fallbackDatePart));
+      return sanitizePdfText(formatDateMMMMDDYYYY(explicitDate || fallbackDatePart));
     }
     if (dataPath === 'colb.parentsMarriagePlace') {
       if (isDateForgottenOrNa) return 'N/A';
@@ -553,27 +552,27 @@ function resolveFieldValueRaw(
     case 'colb.attendantAddress':
       return sanitizePdfText((colb?.attendantAddress || '').toUpperCase());
     case 'colb.attendantDate':
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.attendantDate));
+      return sanitizePdfText(formatDateMMMMDDYYYY(colb?.attendantDate));
     case 'colb.informantSignatureName':
       return sanitizePdfText((colb?.informantSignatureName || data.father?.fullName || '').toUpperCase());
     case 'colb.informantAddress':
       return sanitizePdfText((colb?.informantAddress || colb?.motherResidenceStreet || '').toUpperCase());
     case 'colb.informantDate':
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.informantDate));
+      return sanitizePdfText(formatDateMMMMDDYYYY(colb?.informantDate));
     case 'colb.preparedByName':
       return sanitizePdfText((colb?.preparedByName || '').toUpperCase());
     case 'colb.preparedByDate':
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.preparedByDate));
+      return sanitizePdfText(formatDateMMMMDDYYYY(colb?.preparedByDate));
     case 'colb.receivedByName':
       return sanitizePdfText((colb?.receivedByName || '').toUpperCase());
     case 'colb.receivedByDate':
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.receivedByDate));
+      return sanitizePdfText(formatDateMMMMDDYYYY(colb?.receivedByDate));
     case 'colb.registeredByName':
       return sanitizePdfText((colb?.registeredByName || colb?.receivedByName || '').toUpperCase());
     case 'colb.registeredByTitle':
       return sanitizePdfText(colb?.registeredByTitle || colb?.receivedByTitle || '');
     case 'colb.registeredByDate':
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.registeredByDate || colb?.receivedByDate));
+      return sanitizePdfText(formatDateMMMMDDYYYY(colb?.registeredByDate || colb?.receivedByDate));
     case 'colb.paternityFatherName':
       return sanitizePdfText((page1FatherName || colb?.paternityFatherName || '').toUpperCase());
     case 'colb.paternityMotherName':
@@ -581,7 +580,7 @@ function resolveFieldValueRaw(
     case 'colb.paternityChildName':
       return sanitizePdfText((page1ChildName || colb?.paternityChildName || '').toUpperCase());
     case 'colb.paternityBirthDate':
-      return sanitizePdfText(page1BirthDateFormatted || formatDateMMMMCommaDDYYYY(colb?.paternityBirthDate) || '');
+      return sanitizePdfText(page1BirthDateFormatted || formatDateMMMMDDYYYY(colb?.paternityBirthDate) || '');
     case 'colb.paternityBirthPlace':
       return sanitizePdfText((page1BirthPlace || colb?.paternityBirthPlace || '').toUpperCase());
     case 'colb.paternityFatherSignatory':
@@ -599,9 +598,9 @@ function resolveFieldValueRaw(
         ).toUpperCase()
       );
     case 'colb.paternityFatherCtcDate':
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.paternityFatherCtcDate));
+      return sanitizePdfText(formatDateMMMMDDYYYY(colb?.paternityFatherCtcDate));
     case 'colb.paternityMotherCtcDate':
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.paternityMotherCtcDate));
+      return sanitizePdfText(formatDateMMMMDDYYYY(colb?.paternityMotherCtcDate));
     case 'colb.paternityFatherCtcPlace':
       return sanitizePdfText((colb?.paternityFatherCtcPlace || colb?.paternitySwornPlace || '').toUpperCase());
     case 'colb.paternitySwornPlace':
@@ -620,7 +619,7 @@ function resolveFieldValueRaw(
         : '';
     case 'colb.delayedApplicantDate_self':
       return isSelfDelayed
-        ? sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.delayedApplicantDate || data.child?.dateOfBirth))
+        ? sanitizePdfText(formatDateMMMMDDYYYY(colb?.delayedApplicantDate || data.child?.dateOfBirth))
         : '';
     case 'colb.delayedChildName':
       return !isSelfDelayed
@@ -632,14 +631,14 @@ function resolveFieldValueRaw(
         : '';
     case 'colb.delayedApplicantDate_other':
       return !isSelfDelayed
-        ? sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.delayedApplicantDate || data.child?.dateOfBirth))
+        ? sanitizePdfText(formatDateMMMMDDYYYY(colb?.delayedApplicantDate || data.child?.dateOfBirth))
         : '';
     case 'colb.delayedAttendantName':
       return sanitizePdfText((colb?.delayedAttendantName || '').toUpperCase());
     case 'colb.delayedAttendantAddress':
       return sanitizePdfText((colb?.delayedAttendantAddress || '').toUpperCase());
     case 'colb.delayedAffiantCtcDate':
-      return sanitizePdfText(formatDateMMMMCommaDDYYYY(colb?.delayedAffiantCtcDate));
+      return sanitizePdfText(formatDateMMMMDDYYYY(colb?.delayedAffiantCtcDate));
     case 'colb.delayedParentsMarriageDate': {
       const effectiveDelayedParentsStatus =
         colb?.delayedParentsStatus ||
@@ -657,7 +656,7 @@ function resolveFieldValueRaw(
             : dashIdx >= 0
             ? raw.slice(0, dashIdx).trim()
             : raw.split('-')[0]?.trim() || '';
-        if (dateStr) return sanitizePdfText(formatDateMMMMCommaDDYYYY(dateStr));
+        if (dateStr) return sanitizePdfText(formatDateMMMMDDYYYY(dateStr));
       }
       const discreteDate = [
         colb?.parentsMarriageDateMonth,
@@ -667,7 +666,7 @@ function resolveFieldValueRaw(
         .filter(Boolean)
         .join(' ')
         .trim();
-      if (discreteDate) return sanitizePdfText(formatDateMMMMCommaDDYYYY(discreteDate));
+      if (discreteDate) return sanitizePdfText(formatDateMMMMDDYYYY(discreteDate));
       const item20Raw = colb?.parentsMarriageDatePlace || '';
       if (item20Raw && !item20Raw.toUpperCase().includes('NOT MARRIED')) {
         const dashIdx = item20Raw.indexOf(' - ');
@@ -678,7 +677,7 @@ function resolveFieldValueRaw(
             : atIdx >= 0
             ? item20Raw.slice(0, atIdx).trim()
             : item20Raw.split('-')[0]?.trim() || '';
-        return sanitizePdfText(formatDateMMMMCommaDDYYYY(dateStr));
+        return sanitizePdfText(formatDateMMMMDDYYYY(dateStr));
       }
       return '';
     }

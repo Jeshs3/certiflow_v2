@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CertificateType, SavedDraft } from '../types/certificate';
-import { clearAllDrafts, deleteDraft, duplicateDraft, formatDateMMMMCommaDDYYYY, formatDateMMMMDDYYYY, getSavedDrafts } from '../utils/certificateUtils';
+import { clearAllDrafts, deleteDraft, duplicateDraft, formatDateMMMMDDYYYY, getSavedDrafts } from '../utils/certificateUtils';
 import {
   Baby,
   Heart,
@@ -157,7 +157,7 @@ export const SavedDraftsView: React.FC<SavedDraftsViewProps> = ({
                         </span>
                       </td>
                       <td className="py-3 px-4 text-slate-600 whitespace-nowrap uppercase">
-                        {eventDate ? (isBirth ? formatDateMMMMCommaDDYYYY(eventDate) : formatDateMMMMDDYYYY(eventDate)) : '—'}
+                        {eventDate ? formatDateMMMMDDYYYY(eventDate) : '—'}
                       </td>
                       <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
                         {formatDraftDateTime(draft.createdAt)}

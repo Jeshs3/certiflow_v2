@@ -7,7 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { BirthCertificateData, ColbDetails } from '../types/certificate';
 import {
   formatName,
-  formatDateMMMMCommaDDYYYY,
+  formatDateMMMMDDYYYY,
   normalizeNotApplicable,
   toFullMonthName,
   toIsoDateInput,
@@ -82,7 +82,7 @@ const shortcutBtnClass =
   'inline-flex items-center gap-1 text-[11px] font-semibold text-[#246b27] bg-emerald-50 hover:bg-emerald-100 border border-[#348e38]/30 px-2 py-1 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
 function formatReadableDateFromIso(dateStr?: string): string {
-  return formatDateMMMMCommaDDYYYY(dateStr);
+  return formatDateMMMMDDYYYY(dateStr);
 }
 
 export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
@@ -214,7 +214,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
       paternityFatherName: fName.toUpperCase(),
       paternityMotherName: mName.toUpperCase(),
       paternityChildName: cName.toUpperCase(),
-      paternityBirthDate: formatDateMMMMCommaDDYYYY(nextChild.dateOfBirth),
+      paternityBirthDate: formatDateMMMMDDYYYY(nextChild.dateOfBirth),
       paternityBirthPlace: birthPlace.toUpperCase(),
     };
   };
@@ -257,7 +257,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
     year?: string
   ): string => {
     const iso = fromMonthDayYearToIso(month, day, year);
-    if (iso) return formatDateMMMMCommaDDYYYY(iso);
+    if (iso) return formatDateMMMMDDYYYY(iso);
     const trimmedMonth = (month || '').trim();
     const cleanDay = (day || '').trim();
     const cleanYear = (year || '').trim();
@@ -1026,7 +1026,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                   rows: [
                     ['1. Child Name', formatName(child.firstName, child.middleName, child.lastName) || child.fullName],
                     ['2. Sex', child.sex],
-                    ['3. Date of Birth', formatDateMMMMCommaDDYYYY(child.dateOfBirth)],
+                    ['3. Date of Birth', formatDateMMMMDDYYYY(child.dateOfBirth)],
                     [
                       'Time of Birth',
                       currentColb.attendantTime
@@ -1154,7 +1154,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                           : '',
                         currentColb.attendantSignatureName,
                         currentColb.attendantTitlePosition,
-                        formatDateMMMMCommaDDYYYY(currentColb.attendantDate),
+                        formatDateMMMMDDYYYY(currentColb.attendantDate),
                       ]
                         .filter(Boolean)
                         .join(' · '),
@@ -1165,7 +1165,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                         currentColb.informantSignatureName,
                         currentColb.informantRelationship,
                         currentColb.informantAddress,
-                        formatDateMMMMCommaDDYYYY(currentColb.informantDate),
+                        formatDateMMMMDDYYYY(currentColb.informantDate),
                       ]
                         .filter(Boolean)
                         .join(' · '),
@@ -1175,7 +1175,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                       [
                         currentColb.preparedByName,
                         currentColb.preparedByTitle,
-                        formatDateMMMMCommaDDYYYY(currentColb.preparedByDate),
+                        formatDateMMMMDDYYYY(currentColb.preparedByDate),
                       ]
                         .filter(Boolean)
                         .join(' · '),
@@ -1185,7 +1185,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                       [
                         currentColb.receivedByName,
                         currentColb.receivedByTitle,
-                        formatDateMMMMCommaDDYYYY(currentColb.receivedByDate),
+                        formatDateMMMMDDYYYY(currentColb.receivedByDate),
                       ]
                         .filter(Boolean)
                         .join(' · '),
@@ -1195,7 +1195,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                       [
                         currentColb.registeredByName,
                         currentColb.registeredByTitle,
-                        formatDateMMMMCommaDDYYYY(currentColb.registeredByDate),
+                        formatDateMMMMDDYYYY(currentColb.registeredByDate),
                       ]
                         .filter(Boolean)
                         .join(' · '),
@@ -2013,7 +2013,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                       const nextDay = parts ? parts.dayPadded : '';
                       const nextYear = parts ? parts.year : '';
                       const dPart = parts
-                        ? `${parts.monthName}, ${parts.dayPadded} ${parts.year}`
+                        ? `${parts.monthName} ${parts.dayPadded}, ${parts.year}`
                         : fromPicker
                         ? ''
                         : normalized.trim();
@@ -2088,7 +2088,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                             {...getFocusProps('parents.marriageDateMonth')}
                             value={textDisplayValue}
                             onChange={(e) => commitParentsMarriageDate(e.target.value, false)}
-                            placeholder="OCTOBER, 18 2020 or Forgotten / Not Married / N/A"
+                            placeholder="OCTOBER 18, 2020 or Forgotten / Not Married / N/A"
                             className={`${inputClass} !w-0 flex-1 min-w-0`}
                           />
                           <input
@@ -2214,18 +2214,6 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                     }}
                   />
                 </div>
-
-                <div>
-                  <label className={labelClass}>Combined Date &amp; Place</label>
-                  <input
-                    type="text"
-                    {...getFocusProps('parents.marriageDatePlace')}
-                    placeholder="e.g. OCTOBER 18, 2020 - SAGBAYAN, BOHOL, PHILIPPINES"
-                    value={currentColb.parentsMarriageDatePlace || ''}
-                    onChange={(e) => updateColb('parentsMarriageDatePlace', e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
               </div>
             )}
           </fieldset>
@@ -2310,7 +2298,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                   type="date"
                   {...getFocusProps('attendant.date')}
                   value={toIsoDateInput(currentColb.attendantDate)}
-                  onChange={(e) => updateColb('attendantDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                  onChange={(e) => updateColb('attendantDate', formatDateMMMMDDYYYY(e.target.value))}
                   className={inputClass}
                 />
               </div>
@@ -2423,7 +2411,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                     type="date"
                     {...getFocusProps('informant.date')}
                     value={toIsoDateInput(currentColb.informantDate)}
-                    onChange={(e) => updateColb('informantDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                    onChange={(e) => updateColb('informantDate', formatDateMMMMDDYYYY(e.target.value))}
                     className={inputClass}
                   />
                 </div>
@@ -2465,7 +2453,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                   <input
                     type="date"
                     value={toIsoDateInput(currentColb.preparedByDate)}
-                    onChange={(e) => updateColb('preparedByDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                    onChange={(e) => updateColb('preparedByDate', formatDateMMMMDDYYYY(e.target.value))}
                     className={inputClass}
                   />
                 </div>
@@ -2505,7 +2493,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                     type="date"
                     {...getFocusProps('registry.receivedByDate')}
                     value={toIsoDateInput(currentColb.receivedByDate)}
-                    onChange={(e) => updateColb('receivedByDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                    onChange={(e) => updateColb('receivedByDate', formatDateMMMMDDYYYY(e.target.value))}
                     className={inputClass}
                   />
                 </div>
@@ -2553,7 +2541,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                     type="date"
                     {...getFocusProps('registry.registeredByDate')}
                     value={toIsoDateInput(currentColb.registeredByDate)}
-                    onChange={(e) => updateColb('registeredByDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                    onChange={(e) => updateColb('registeredByDate', formatDateMMMMDDYYYY(e.target.value))}
                     className={inputClass}
                   />
                 </div>
@@ -2593,7 +2581,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
           ) || mother.fullName || '';
         const autoChildName =
           formatName(child.firstName, child.middleName, child.lastName) || child.fullName || '';
-        const autoBirthDate = formatDateMMMMCommaDDYYYY(child.dateOfBirth);
+        const autoBirthDate = formatDateMMMMDDYYYY(child.dateOfBirth);
         const autoBirthPlace = [
           child.placeOfBirth || additional.hospitalFacility,
           child.cityMunicipality,
@@ -2713,7 +2701,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                       <input
                         type="date"
                         value={toIsoDateInput(currentColb.paternityFatherCtcDate)}
-                        onChange={(e) => updateColb('paternityFatherCtcDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                        onChange={(e) => updateColb('paternityFatherCtcDate', formatDateMMMMDDYYYY(e.target.value))}
                         className={inputClass}
                       />
                     </div>
@@ -2772,7 +2760,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                       <input
                         type="date"
                         value={toIsoDateInput(currentColb.paternityMotherCtcDate)}
-                        onChange={(e) => updateColb('paternityMotherCtcDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                        onChange={(e) => updateColb('paternityMotherCtcDate', formatDateMMMMDDYYYY(e.target.value))}
                         className={inputClass}
                       />
                     </div>
@@ -2983,7 +2971,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                   <input
                     type="date"
                     value={toIsoDateInput(currentColb.delayedApplicantDate)}
-                    onChange={(e) => updateColb('delayedApplicantDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                    onChange={(e) => updateColb('delayedApplicantDate', formatDateMMMMDDYYYY(e.target.value))}
                     className={inputClass}
                   />
                 </div>
@@ -3164,7 +3152,7 @@ export const BirthCertificateForm: React.FC<BirthCertificateFormProps> = ({
                       <input
                         type="date"
                         value={toIsoDateInput(currentColb.delayedAffiantCtcDate)}
-                        onChange={(e) => updateColb('delayedAffiantCtcDate', formatDateMMMMCommaDDYYYY(e.target.value))}
+                        onChange={(e) => updateColb('delayedAffiantCtcDate', formatDateMMMMDDYYYY(e.target.value))}
                         className={inputClass}
                       />
                     </div>

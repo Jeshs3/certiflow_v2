@@ -9,7 +9,7 @@ import { ShieldAlert } from 'lucide-react';
 import { parseDateComponents } from '../utils/dataBinding';
 import { splitFullNameParts } from '../services/pdfGenerationService';
 import {
-  formatDateMMMMCommaDDYYYY,
+  formatDateMMMMDDYYYY,
   normalizeNotApplicable,
   parseIsoDateToColbParts,
 } from '../utils/certificateUtils';
@@ -160,7 +160,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
       [motherFirst, motherMiddle, motherLast].filter(Boolean).join(' ') || mother.fullName || '';
     const page1ChildFull =
       [childFirst, childMiddle, childLast].filter(Boolean).join(' ') || child.fullName || '';
-    const page1BirthDateFormatted = formatDateMMMMCommaDDYYYY(child.dateOfBirth);
+    const page1BirthDateFormatted = formatDateMMMMDDYYYY(child.dateOfBirth);
     const page1BirthPlace = [
       child.placeOfBirth || additional.hospitalFacility,
       child.cityMunicipality,
@@ -173,7 +173,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
     const paternityNarrativeMother = page1MotherFull || colb?.paternityMotherName || '';
     const paternityNarrativeChild = page1ChildFull || colb?.paternityChildName || '';
     const paternityNarrativeBirthDate =
-      page1BirthDateFormatted || formatDateMMMMCommaDDYYYY(colb?.paternityBirthDate) || '';
+      page1BirthDateFormatted || formatDateMMMMDDYYYY(colb?.paternityBirthDate) || '';
     const paternityNarrativeBirthPlace = page1BirthPlace || colb?.paternityBirthPlace || '';
 
     const paternityFatherSig =
@@ -348,7 +348,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                 <span className="shrink-0 whitespace-nowrap">CTC/valid ID</span>
                 {renderGreenBlank(showPaternity ? colb?.affidavitPaternityFatherCtc : '', '__________________', 'flex-[1.2]')}
                 <span className="shrink-0 whitespace-nowrap">issued on</span>
-                {renderGreenBlank(showPaternity ? formatDateMMMMCommaDDYYYY(colb?.paternityFatherCtcDate) : '', '________________', 'flex-1')}
+                {renderGreenBlank(showPaternity ? formatDateMMMMDDYYYY(colb?.paternityFatherCtcDate) : '', '________________', 'flex-1')}
                 <span className="shrink-0 whitespace-nowrap">at</span>
               </div>
               <div className="flex items-baseline gap-1 w-full">
@@ -481,7 +481,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                               on{' '}
                               {renderCmBlank(
                                 showDelayed && colb?.delayedApplicantType === 'my_birth'
-                                  ? formatDateMMMMCommaDDYYYY(colb?.delayedApplicantDate || child.dateOfBirth)
+                                  ? formatDateMMMMDDYYYY(colb?.delayedApplicantDate || child.dateOfBirth)
                                   : '',
                                 '3.8cm'
                               )}
@@ -516,7 +516,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                             on{' '}
                             {renderCmBlank(
                               showDelayed && colb?.delayedApplicantType !== 'my_birth'
-                                ? formatDateMMMMCommaDDYYYY(colb?.delayedApplicantDate || child.dateOfBirth)
+                                ? formatDateMMMMDDYYYY(colb?.delayedApplicantDate || child.dateOfBirth)
                                 : '',
                               '3.8cm'
                             )}.
@@ -591,7 +591,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                         .join(' ')
                         .trim();
                     }
-                    const formattedDatePart = formatDateMMMMCommaDDYYYY(datePart);
+                    const formattedDatePart = formatDateMMMMDDYYYY(datePart);
                     if (!placePart) {
                       placePart = [
                         colb?.parentsMarriagePlaceCity,
@@ -749,7 +749,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
               <div className="text-justify [text-align-last:justify] leading-relaxed">
                 {renderCmBlank(showDelayed ? colb?.delayedAffiantCtc : '', '3.6cm')}{' '}
                 issued on{' '}
-                {renderCmBlank(showDelayed ? formatDateMMMMCommaDDYYYY(colb?.delayedAffiantCtcDate) : '', '3.2cm')}{' '}
+                {renderCmBlank(showDelayed ? formatDateMMMMDDYYYY(colb?.delayedAffiantCtcDate) : '', '3.2cm')}{' '}
                 at{' '}
                 {renderCmBlank(showDelayed ? (colb?.delayedAffiantCtcPlace || colb?.delayedSwornPlace || '').toUpperCase() : '', '7.5cm')}.
               </div>
@@ -1886,7 +1886,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                     <span className="text-[7.5pt] text-[#222222] whitespace-nowrap">Date</span>
                     <BoundBox bindingId="attendant.date" token="{{attendant.date}}" className="flex-1 min-w-0">
                       <span data-print-value="true" className="block border-b border-[#348e38] text-[8pt] uppercase text-black px-1 min-h-[12px] truncate">
-                        {formatDateMMMMCommaDDYYYY(colb?.attendantDate)}
+                        {formatDateMMMMDDYYYY(colb?.attendantDate)}
                       </span>
                     </BoundBox>
                   </div>
@@ -1945,7 +1945,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                   <span className="text-[7.5pt] text-[#222222] whitespace-nowrap">Date</span>
                   <BoundBox bindingId="informant.date" token="{{informant.date}}" className="flex-1 min-w-0">
                     <span data-print-value="true" className="block border-b border-[#348e38] text-[8pt] uppercase text-black px-1 min-h-[13px] truncate">
-                      {formatDateMMMMCommaDDYYYY(colb?.informantDate)}
+                      {formatDateMMMMDDYYYY(colb?.informantDate)}
                     </span>
                   </BoundBox>
                 </div>
@@ -1983,7 +1983,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                 <div className="flex items-baseline gap-1">
                   <span className="text-[7.5pt] text-[#222222] whitespace-nowrap">Date</span>
                   <span data-print-value="true" className="flex-1 min-w-0 border-b border-[#348e38] text-[8pt] uppercase text-black px-1 min-h-[13px] truncate">
-                    {formatDateMMMMCommaDDYYYY(colb?.preparedByDate)}
+                    {formatDateMMMMDDYYYY(colb?.preparedByDate)}
                   </span>
                 </div>
               </div>
@@ -2025,7 +2025,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                   <span className="text-[7.5pt] text-[#222222] whitespace-nowrap">Date</span>
                   <BoundBox bindingId="registry.receivedByDate" token="{{registry.receivedByDate}}" className="flex-1 min-w-0">
                     <span data-print-value="true" className="block border-b border-[#348e38] text-[8pt] uppercase text-black px-1 min-h-[12px] truncate">
-                      {formatDateMMMMCommaDDYYYY(colb?.receivedByDate)}
+                      {formatDateMMMMDDYYYY(colb?.receivedByDate)}
                     </span>
                   </BoundBox>
                 </div>
@@ -2064,7 +2064,7 @@ export const PhilippineColbTemplate: React.FC<PhilippineColbTemplateProps> = ({
                   <span className="text-[7.5pt] text-[#222222] whitespace-nowrap">Date</span>
                   <BoundBox bindingId="registry.registeredByDate" token="{{registry.registeredByDate}}" className="flex-1 min-w-0">
                     <span data-print-value="true" className="block border-b border-[#348e38] text-[8pt] uppercase text-black px-1 min-h-[12px] truncate">
-                      {formatDateMMMMCommaDDYYYY(colb?.registeredByDate)}
+                      {formatDateMMMMDDYYYY(colb?.registeredByDate)}
                     </span>
                   </BoundBox>
                 </div>
